@@ -1,0 +1,32 @@
+{
+  "name": "hotel-management-system",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "start": "node server.mjs",
+    "build": "vite build --outDir dist/client && node pack.mjs",
+    "db:generate": "drizzle-kit generate"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
+    "drizzle-orm": "^0.45.1",
+    "lucide-react": "^1.96.0",
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.8"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.db*
+*.txt
+*.log
+*.png
+.env*
+.wrangler/
+.openai/local*
+*.tar.gz

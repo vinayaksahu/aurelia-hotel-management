@@ -1,0 +1,165 @@
+.login {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 16px;
+  background:
+    radial-gradient(ellipse at 20% 0, #dcece3, transparent 65%), #f8f6f0;
+}
+.login section {
+  max-width: 510px;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 24px;
+  box-shadow: 0 22px 70px #173c301a;
+}
+.login .hero {
+  border-radius: 0;
+}
+.login .hero > div {
+  padding: 44px 8%;
+}
+.login .logo {
+  color: white;
+  padding: 0;
+  font-size: 34px;
+}
+.login .logo svg {
+  stroke: #ffcf85;
+  width: 38px;
+  height: 38px;
+}
+.login .hero span {
+  display: block;
+  margin-top: 7px;
+  color: #f5e7cd;
+}
+.login .inside {
+  padding: 32px 8%;
+}
+.inside h1 {
+  margin: 0;
+  max-width: none;
+  font-size: 32px;
+}
+.inside p {
+  color: #657971;
+  margin: 6px 0 26px;
+}
+.pass {
+  display: flex;
+  position: relative;
+  align-items: center;
+}
+.pass input {
+  width: 100%;
+  padding: 13px 42px;
+}
+.pass > svg,
+.pass button {
+  position: absolute;
+  color: #637a71;
+}
+.pass > svg {
+  left: 13px;
+}
+.pass button {
+  right: 13px;
+}
+.login form {
+  gap: 19px;
+}
+.login .primary {
+  padding: 14px;
+}
+.login small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 24px;
+  color: #627971;
+}
+.error {
+  color: #ae342b;
+}
+.work .body {
+  max-width: 1140px;
+}
+.work .stats {
+  display: flex;
+}
+.work .stat {
+  flex: 1;
+}
+.work .chosen {
+  border-color: #128364;
+  background: #edf9f3;
+}
+.work .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  margin: 0;
+}
+.work article {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.work article p {
+  flex: 1;
+  line-height: 1.6;
+}
+.work small {
+  color: #657971;
+}
+@media (max-width: 680px) {
+  .login .hero > div {
+    padding: 34px 6%;
+  }
+  .work .logo {
+    font-size: 21px;
+    padding: 0;
+  }
+  .work .logo svg {
+    width: 24px;
+  }
+  .work .stat {
+    font-size: 12px;
+  }
+  header b {
+    font-size: 14px;
+  }
+  main header .flex:nth-child(2) > button:first-child {
+    display: none;
+  }
+  header .flex {
+    gap: 7px;
+  }
+  main header .flex button[title] svg {
+    display: block;
+  }
+  .login .inside {
+    padding: 24px 6%;
+  }
+  .work .hero h1 {
+    font-size: 21px;
+  }
+}
+.priority {
+  width: 100%;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  border-radius: 0;
+}
+.login .hero:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #093f37e6, transparent 65%);
+}
+.login .hero > div {
+  z-index: 2;
+}
