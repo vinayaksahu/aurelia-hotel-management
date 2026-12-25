@@ -5,6 +5,7 @@ dist/
 *.log
 *.png
 .env*
+.neon*
 .wrangler/
 .openai/local*
 *.tar.gz

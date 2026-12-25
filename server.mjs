@@ -185,7 +185,7 @@ http
             path.split(".").pop()
           ] || "text/html",
         );
-        return res.end(readFileSync("dist/client" + path));
+        return res.end(readFileSync(new URL("./dist/client" + path, import.meta.url)));
       }
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Content-Type", "application/json");

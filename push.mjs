@@ -5,8 +5,9 @@ const b64 = (b) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 async function pair(sql) {
-  let get = () =>
-    sql("SELECT subscription FROM alerts WHERE id='vapid'").first();
+  let get = async () =>
+    (await sql("SELECT subscription FROM aurelia.alerts WHERE id='vapid'"))
+      .rows[0];
   let row = await get();
   if (!row) {
     let keys = await crypto.subtle.generateKey(
@@ -15,12 +16,12 @@ async function pair(sql) {
       ["sign", "verify"],
     );
     await sql(
-      "INSERT OR IGNORE INTO alerts VALUES('vapid',?)",
+      "INSERT INTO aurelia.alerts VALUES('vapid',$1) ON CONFLICT DO NOTHING",
       JSON.stringify({
         priv: await crypto.subtle.exportKey("jwk", keys.privateKey),
         pub: b64(await crypto.subtle.exportKey("raw", keys.publicKey)),
       }),
-    ).run();
+    );
     row = await get();
   }
   return JSON.parse(row.subscription);
@@ -42,7 +43,11 @@ function valid(endpoint) {
 export async function subscribe(sql, id, d) {
   if (!d) return { key: (await pair(sql)).pub };
   valid(d.endpoint);
-  await sql("INSERT OR REPLACE INTO alerts VALUES(?,?)", id, d.endpoint).run();
+  await sql(
+    "INSERT INTO aurelia.alerts VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET subscription=excluded.subscription",
+    id,
+    d.endpoint,
+  );
   return { ok: true };
 }
 export async function notify(sql, old, s, origin) {
@@ -63,10 +68,10 @@ export async function notify(sql, old, s, origin) {
   if (!roles.length) return;
   let list = (
     await sql(
-      "SELECT a.subscription,s.id,u.role FROM alerts a JOIN sessions s ON s.id=a.id JOIN accounts u ON u.username=s.username WHERE s.until>? AND u.enabled=1",
+      "SELECT a.subscription,s.id,u.role FROM aurelia.alerts a JOIN aurelia.sessions s ON s.id=a.id JOIN aurelia.accounts u ON u.username=s.username WHERE s.expires_ms>$1 AND u.enabled=1",
       Date.now(),
-    ).all()
-  ).results.filter((x) => roles.includes(x.role));
+    )
+  ).rows.filter((x) => roles.includes(x.role));
   if (!list.length) return;
   let { priv, pub } = await pair(sql),
     key = await crypto.subtle.importKey(
@@ -102,7 +107,7 @@ export async function notify(sql, old, s, origin) {
         },
       });
       if ([404, 410].includes(res.status))
-        await sql("DELETE FROM alerts WHERE id=?", id).run();
+        await sql("DELETE FROM aurelia.alerts WHERE id=$1", id);
     }),
   );
 }

@@ -7,7 +7,8 @@
     "test": "node test.mjs",
     "start": "node server.mjs",
     "build": "vite build --outDir dist/client && node pack.mjs",
-    "db:generate": "drizzle-kit generate"
+    "db:migrate": "node postgres/migrate.mjs --apply",
+    "test:cloud": "node cloud-test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +17,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/lora": "^5.3.1",
+    "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.1",
     "lucide-react": "^1.96.0",
     "pdf-lib": "^1.17.1",
@@ -27,6 +29,7 @@
     "vite": "^8.4.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "drizzle-kit": "^0.31.8"
   }
 }

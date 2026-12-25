@@ -2,6 +2,7 @@ import { deny, update, view, guest } from "./shared.mjs";
 import activation from "./activation.mjs";
 import { subscribe, notify } from "./push.mjs";
 import assets from "./assets.json";
+import { connect } from "./postgres/database.mjs";
 const encode = (s) => new TextEncoder().encode(s);
 const hex = (a) =>
   Array.from(new Uint8Array(a), (x) => x.toString(16).padStart(2, "0")).join(
@@ -89,11 +90,10 @@ export default {
           },
         );
       }
-      let db = env.DB,
-        sql = (q, ...p) =>
-          p.length ? db.prepare(q).bind(...p) : db.prepare(q),
-        first = (...a) => sql(...a).first(),
-        run = (...a) => sql(...a).run(),
+      let db = connect(env.DATABASE_URL),
+        sql = db.query,
+        first = async (...a) => (await sql(...a)).rows[0],
+        run = async (...a) => await sql(...a),
         json = (x, cookie) =>
           Response.json(x, {
             headers: {
@@ -131,7 +131,7 @@ export default {
       let account = key
         ? null
         : await first(
-            "SELECT a.* FROM accounts a JOIN sessions s ON a.username=s.username WHERE s.id=? AND s.until>? AND a.enabled=1",
+            "SELECT a.username,a.role,a.name,a.enabled,a.secret FROM aurelia.accounts a JOIN aurelia.sessions s ON a.username=s.username WHERE s.id=$1 AND s.expires_ms>$2 AND a.enabled=1",
             id,
             now,
           );
@@ -146,25 +146,25 @@ export default {
           (req.headers.get("cf-connecting-ip") || "local") +
           path;
         let r = await first(
-          "INSERT INTO throttle VALUES(?,1) ON CONFLICT(id) DO UPDATE SET counter=counter+1 RETURNING counter",
+          "INSERT INTO aurelia.throttle AS t VALUES($1,1) ON CONFLICT(id) DO UPDATE SET counter=t.counter+1 RETURNING counter",
           k,
         );
         if (r.counter > (path === "/auth" ? 20 : 120))
           deny("Please retry in one minute", 429);
         if (r.counter === 1)
           ctx.waitUntil(
-            run("DELETE FROM throttle WHERE id<?", String(bucket - 5)),
+            run("DELETE FROM aurelia.throttle WHERE id<$1", String(bucket - 5)),
           );
       }
       if (path === "/auth") {
-        let setup = !(await first("SELECT 1 FROM accounts LIMIT 1"));
+        let setup = !(await first("SELECT 1 FROM aurelia.accounts LIMIT 1"));
         if (!d) return json({ user, setup, activation: setup });
         let { action, password, name, role } = d,
           username = String(d.username || "")
             .trim()
             .toLowerCase();
         if (action === "logout") {
-          await run("DELETE FROM sessions WHERE id=?", id);
+          await run("DELETE FROM aurelia.sessions WHERE id=$1", id);
           return json({}, "deleted");
         }
         if (action === "setup" || action === "create") {
@@ -190,29 +190,30 @@ export default {
           )
             deny("Invalid name or username", 400);
           let result = await run(
-            "INSERT OR IGNORE INTO accounts(username,name,role,secret) SELECT ?,?,?,?" +
-              (action === "setup"
-                ? " WHERE NOT EXISTS (SELECT 1 FROM accounts)"
-                : ""),
+            "INSERT INTO aurelia.accounts(username,name,role,secret) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
             username,
             name.trim(),
             role,
             await hash(password),
           );
-          if (!result.meta.changes) deny("Account already exists", 409);
+          if (!result.rowCount) deny("Account already exists", 409);
           if (action === "create") return json({ ok: true });
         }
         if (["login", "setup"].includes(action)) {
           let a = await first(
-            "SELECT * FROM accounts WHERE username=?",
+            "SELECT secret,enabled FROM aurelia.accounts WHERE username=$1",
             username,
           );
           await verify(password, a);
           let session = crypto.randomUUID() + crypto.randomUUID();
           await db.batch([
-            sql("DELETE FROM sessions WHERE until<? OR id=?", now, id),
             sql(
-              "INSERT INTO sessions VALUES(?,?,?)",
+              "DELETE FROM aurelia.sessions WHERE expires_ms<$1 OR id=$2",
+              now,
+              id,
+            ),
+            sql(
+              "INSERT INTO aurelia.sessions VALUES($1,$2,$3)",
               await digest(session),
               username,
               now + 28800000,
@@ -227,7 +228,7 @@ export default {
         } else if (
           user.role !== "Owner" ||
           !(await first(
-            "SELECT username FROM accounts WHERE username=? AND role!='Owner'",
+            "SELECT username FROM aurelia.accounts WHERE username=$1 AND role!='Owner'",
             username,
           ))
         )
@@ -236,15 +237,15 @@ export default {
         await db.batch([
           action === "toggle"
             ? sql(
-                "UPDATE accounts SET enabled=1-enabled WHERE username=?",
+                "UPDATE aurelia.accounts SET enabled=1-enabled WHERE username=$1",
                 username,
               )
             : sql(
-                "UPDATE accounts SET secret=? WHERE username=?",
+                "UPDATE aurelia.accounts SET secret=$1 WHERE username=$2",
                 await hash(password),
                 username,
               ),
-          sql("DELETE FROM sessions WHERE username=?", username),
+          sql("DELETE FROM aurelia.sessions WHERE username=$1", username),
         ]);
         return json({ ok: true });
       }
@@ -253,16 +254,16 @@ export default {
         if (!user) deny();
         return json(await subscribe(sql, id, d));
       }
-      let row = await first("SELECT data FROM hotel WHERE id=1");
+      let row = await first("SELECT data FROM aurelia.hotel WHERE id=1");
       if (!row) {
         if (!user) deny();
         await run(
-          "INSERT OR IGNORE INTO hotel VALUES(1,?)",
+          "INSERT INTO aurelia.hotel VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING",
           JSON.stringify(initial()),
         );
-        row = await first("SELECT data FROM hotel WHERE id=1");
+        row = await first("SELECT data FROM aurelia.hotel WHERE id=1");
       }
-      let s = JSON.parse(row.data),
+      let s = row.data,
         place = key ? s.keys[key] : null;
       if (key && (typeof place !== "string" || !device || device.length > 100))
         deny();
@@ -273,23 +274,31 @@ export default {
         else update(s, user, d);
         s.rev++;
         let saved = await run(
-          "UPDATE hotel SET data=? WHERE id=1 AND json_extract(data,'$.rev')=?",
+          "UPDATE aurelia.hotel SET data=$1::jsonb WHERE id=1 AND (data->>'rev')::bigint=$2",
           JSON.stringify(s),
           prev,
         );
-        if (!saved.meta.changes) deny("Updated elsewhere. Retry.", 409);
+        if (!saved.rowCount) deny("Updated elsewhere. Retry.", 409);
         ctx.waitUntil(notify(sql, old, s, url.origin));
       }
       let accounts =
         user?.role === "Owner"
-          ? (await sql("SELECT username,name,role,enabled FROM accounts").all())
-              .results
+          ? (
+              await sql(
+                "SELECT username,name,role,enabled FROM aurelia.accounts ORDER BY username",
+              )
+            ).rows
           : undefined;
       return json(view(s, user, place, device, url.origin, accounts));
     } catch (e) {
       return Response.json(
-        { error: e.status ? e.message : "Could not process request" },
-        { status: e.status || 400 },
+        {
+          error:
+            e.status && !e.name?.includes("Neon")
+              ? e.message
+              : "Could not process request",
+        },
+        { status: e.status || 503 },
       );
     }
   },
