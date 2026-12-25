@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node test.mjs",
     "start": "node server.mjs",
-    "build": "vite build --outDir dist/client && node pack.mjs",
+    "build": "vite build --outDir dist/client && node pack.mjs && node -e \"require('fs').copyFileSync('dist/server/index.js','dist/_worker.js')\"",
     "db:migrate": "node postgres/migrate.mjs --apply",
     "test:cloud": "node cloud-test.mjs"
   },
